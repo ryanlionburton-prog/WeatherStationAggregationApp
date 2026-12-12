@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <None Include="WeatherAggregation.Client\WeatherAggregation.Client.csproj" />
     <None Include="WeatherAggregation.Service\WeatherAggregation.Service.csproj" />
   </ItemGroup>
 

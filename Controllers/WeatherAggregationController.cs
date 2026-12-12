@@ -29,6 +29,16 @@ namespace Weather_Agg.Controllers
         [Consumes("application/json")]
         public async Task<IActionResult> Post([FromBody] IEnumerable<WeatherStation> request)
         {
+            if(request == null)
+            {
+                return BadRequest("Invalid request data");
+            }
+
+            if (request.Count() == 0)
+            {
+                return BadRequest("No data provided");
+            }
+
             return Ok(await _weatherAggregationService.UpdateTemperatures(request));
         }
     }
