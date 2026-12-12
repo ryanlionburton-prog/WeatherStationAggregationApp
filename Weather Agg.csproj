@@ -19,7 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="WeatherAggregation.Client\**" />
     <Compile Remove="WeatherAggregation.Service\**\*.cs" />
+    <Content Remove="WeatherAggregation.Client\**" />
+    <EmbeddedResource Remove="WeatherAggregation.Client\**" />
+    <None Remove="WeatherAggregation.Client\**" />
     <ProjectReference Include="WeatherAggregation.Service\WeatherAggregation.Service.csproj" />
   </ItemGroup>
 

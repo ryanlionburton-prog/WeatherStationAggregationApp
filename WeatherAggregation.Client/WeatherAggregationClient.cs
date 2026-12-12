@@ -1,6 +1,4 @@
 ﻿using Microsoft.Extensions.Configuration;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 using System.Text.Json;
@@ -60,7 +58,9 @@ public class WeatherAggregationClient(
         var random = new Random();
         var stations = new[] { "New York", "London", "Dublin", "Cape Town" };
 
-        var jsonLines = Enumerable.Range(0, measurementCount)
+        try
+        {
+            var jsonLines = Enumerable.Range(0, measurementCount)
                         .Select(_ => JsonSerializer.Serialize(new
                         {
                             stationName = stations[random.Next(stations.Length)],
@@ -68,20 +68,18 @@ public class WeatherAggregationClient(
                         }))
                         .ToArray();
 
-        var jsonOptions = new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-        };
+            var jsonOptions = new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            };
 
-        var measurements = jsonLines.Select(line => JsonSerializer.Deserialize<WeatherMeasurement>(line, jsonOptions)!).ToArray();
+            var measurements = jsonLines.Select(line => JsonSerializer.Deserialize<WeatherMeasurement>(line, jsonOptions)!).ToArray();
 
-        using var client = new HttpClient();
-        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-        request.Headers.Add("X-API-Key", apiKey);
-        request.Content = new StringContent(JsonSerializer.Serialize(measurementCount, jsonOptions), Encoding.UTF8, "application/json");
-
-        try
-        {
+            using var client = new HttpClient();
+            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+            request.Headers.Add("X-API-Key", apiKey);
+            request.Content = new StringContent(JsonSerializer.Serialize(measurementCount, jsonOptions), Encoding.UTF8, "application/json");
+                    
             using var response = await client.SendAsync(request);
             var responseJson = await response.Content.ReadAsStringAsync();
 
