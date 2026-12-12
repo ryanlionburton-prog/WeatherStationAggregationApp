@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Weather Agg.csproj" />
+  <Project Path="WeatherAggregation.Service/WeatherAggregation.Service.csproj" />
+</Solution>
