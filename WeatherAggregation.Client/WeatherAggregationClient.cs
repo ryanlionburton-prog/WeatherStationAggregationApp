@@ -67,9 +67,12 @@ public class WeatherAggregationClient(
             using var client = new HttpClient();
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
             request.Headers.Add("X-API-Key", apiKey);
-            request.Content = JsonContent.Create(GenerateMeasurements(measurementCount), options: jsonOptions);
+            
+            List<WeatherMeasurement> contents = GenerateMeasurements(measurementCount);
+            request.Content = JsonContent.Create(contents, options: jsonOptions);
 
             using var response = await client.SendAsync(request);
+
             var responseJson = await response.Content.ReadAsStringAsync();
 
             if (!response.IsSuccessStatusCode)
@@ -87,19 +90,24 @@ public class WeatherAggregationClient(
         }
     }
 
-    private static IEnumerable<WeatherMeasurement> GenerateMeasurements(int measurementCount)
+    private static List<WeatherMeasurement> GenerateMeasurements(int measurementCount)
     {
         var random = new Random();
         var stations = new[] { "New York", "London", "Dublin", "Cape Town" };
+        var measurements = new List<WeatherMeasurement>(measurementCount);
 
         for (var index = 0; index < measurementCount; index++)
         {
-            yield return new WeatherMeasurement
+            measurements.Add(new WeatherMeasurement
             {
                 stationName = stations[random.Next(stations.Length)],
-                temperature = random.NextDouble() * (99.9 - (-99.9)) + (-99.9)
-            };
+                temperature = Math.Round(
+                    random.NextDouble() * (99.9 - (-99.9)) + (-99.9),
+                    1)
+            });
         }
+
+        return measurements;
     }
 
     sealed class WeatherMeasurement
