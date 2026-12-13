@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Configuration;
 using System.ComponentModel.DataAnnotations;
-using System.Text;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using WeatherAggregation.Client.Configuration;
@@ -53,47 +53,52 @@ public class WeatherAggregationClient(
         }
     }
 
-    public async Task<Task<string>> SendMeasurements(int measurementCount, string endpoint, string apiKey)
+    public async Task<string> SendMeasurements(int measurementCount, string endpoint, string apiKey)
     {
-        var random = new Random();
-        var stations = new[] { "New York", "London", "Dublin", "Cape Town" };
+        var jsonOptions = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        };
 
         try
         {
-            var jsonLines = Enumerable.Range(0, measurementCount)
-                        .Select(_ => JsonSerializer.Serialize(new
-                        {
-                            stationName = stations[random.Next(stations.Length)],
-                            temperature = random.NextDouble() * (99.9 - (-99.9)) + (-99.9)
-                        }))
-                        .ToArray();
-
-            var jsonOptions = new JsonSerializerOptions
-            {
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-            };
-
-            var measurements = jsonLines.Select(line => JsonSerializer.Deserialize<WeatherMeasurement>(line, jsonOptions)!).ToArray();
+            ArgumentOutOfRangeException.ThrowIfNegative(measurementCount);
 
             using var client = new HttpClient();
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
             request.Headers.Add("X-API-Key", apiKey);
-            request.Content = new StringContent(JsonSerializer.Serialize(measurementCount, jsonOptions), Encoding.UTF8, "application/json");
-                    
+            request.Content = JsonContent.Create(GenerateMeasurements(measurementCount), options: jsonOptions);
+
             using var response = await client.SendAsync(request);
             var responseJson = await response.Content.ReadAsStringAsync();
 
             if (!response.IsSuccessStatusCode)
             {
                 Console.Error.WriteLine($"Request failed ({(int)response.StatusCode} {response.StatusCode}): {responseJson}");
-                return Task.FromResult("");
+                return "";
             }
-            return Task.FromResult(responseJson);
+
+            return responseJson;
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"Request failed: {ex.Message}");
-            return Task.FromResult("");
+            return "";
+        }
+    }
+
+    private static IEnumerable<WeatherMeasurement> GenerateMeasurements(int measurementCount)
+    {
+        var random = new Random();
+        var stations = new[] { "New York", "London", "Dublin", "Cape Town" };
+
+        for (var index = 0; index < measurementCount; index++)
+        {
+            yield return new WeatherMeasurement
+            {
+                stationName = stations[random.Next(stations.Length)],
+                temperature = random.NextDouble() * (99.9 - (-99.9)) + (-99.9)
+            };
         }
     }
 

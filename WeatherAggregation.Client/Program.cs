@@ -16,7 +16,7 @@ class Program
 
         client.RetreiveAndValidateConfiguration(ref measurementCount, ref endpoint, ref apiKey);
 
-        var responseJson = client.SendMeasurements(measurementCount, endpoint, apiKey).Result.Result;
+        var responseJson = client.SendMeasurements(measurementCount, endpoint, apiKey).Result;
 
         if(string.IsNullOrEmpty(responseJson))
         {
