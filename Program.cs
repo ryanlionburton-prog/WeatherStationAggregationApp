@@ -2,7 +2,6 @@ using Authentication.API;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.OpenApi;
 using Weather_Agg.Authentication.API;
-using Weather_Agg.Services.Background;
 using Weather_Agg.Services.Service;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -10,11 +9,6 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 
 builder.Services.AddSingleton<IWeatherAggregationService, WeatherAggregationService>();
-builder.Services.AddSingleton<WeatherAggregationJobQueue>();
-builder.Services.AddSingleton<IWeatherAggregationJobQueue>(serviceProvider =>
-    serviceProvider.GetRequiredService<WeatherAggregationJobQueue>());
-builder.Services.AddHostedService(serviceProvider =>
-    serviceProvider.GetRequiredService<WeatherAggregationJobQueue>());
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi(options =>

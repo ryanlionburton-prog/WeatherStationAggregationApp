@@ -1,8 +1,6 @@
 ﻿using Microsoft.Extensions.Configuration;
-using System.Buffers;
 using System.ComponentModel.DataAnnotations;
-using System.Net;
-using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using WeatherAggregation.Client.Configuration;
@@ -19,16 +17,7 @@ public class WeatherAggregationClient(
     private readonly string _apiKey = ConfigurationOptions.ApiKey;
 
     private readonly IConfiguration _configuration = configuration;
-    private static readonly HttpClient HttpClient = new()
-    {
-        Timeout = Timeout.InfiniteTimeSpan
-    };
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-    };
-    private const int WriteBufferSize = 64 * 1024;
-    private static readonly byte[] LineEnding = [(byte)'\n'];
+
 
     public void RetreiveAndValidateConfiguration(ref int measurementCount, ref string endpoint, ref string apiKey)
     {
@@ -64,132 +53,68 @@ public class WeatherAggregationClient(
         }
     }
 
-    public async Task<string> SendMeasurements(
-        int measurementCount,
-        string endpoint,
-        string apiKey,
-        CancellationToken cancellationToken = default)
+    public async Task<string> SendMeasurements(int measurementCount, string endpoint, string apiKey)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(measurementCount);
-        ArgumentException.ThrowIfNullOrWhiteSpace(endpoint);
-        ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
+        var jsonOptions = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        };
 
         try
         {
+            ArgumentOutOfRangeException.ThrowIfNegative(measurementCount);
+
+            using var client = new HttpClient();
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
             request.Headers.Add("X-API-Key", apiKey);
-            request.Content = new NdjsonContent(GenerateMeasurements(measurementCount));
+            
+            List<WeatherMeasurement> contents = GenerateMeasurements(measurementCount);
+            request.Content = JsonContent.Create(contents, options: jsonOptions);
 
-            Console.WriteLine($"Streaming {measurementCount:N0} measurements to {endpoint}.");
-            using var response = await HttpClient.SendAsync(
-                request,
-                HttpCompletionOption.ResponseHeadersRead,
-                cancellationToken);
-            var responseJson = await response.Content.ReadAsStringAsync(cancellationToken);
+            using var response = await client.SendAsync(request);
+
+            var responseJson = await response.Content.ReadAsStringAsync();
 
             if (!response.IsSuccessStatusCode)
             {
                 Console.Error.WriteLine($"Request failed ({(int)response.StatusCode} {response.StatusCode}): {responseJson}");
-                return string.Empty;
+                return "";
             }
 
-            Console.WriteLine($"Upload request completed with {(int)response.StatusCode} {response.StatusCode}.");
             return responseJson;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (Exception ex)
         {
-            Console.Error.WriteLine("Measurement upload canceled.");
-            throw;
-        }
-        catch (HttpRequestException exception)
-        {
-            Console.Error.WriteLine($"Measurement upload failed: {exception.Message}");
-            return string.Empty;
+            Console.Error.WriteLine($"Request failed: {ex.Message}");
+            return "";
         }
     }
 
-    private static IEnumerable<WeatherMeasurement> GenerateMeasurements(int measurementCount)
+    private static List<WeatherMeasurement> GenerateMeasurements(int measurementCount)
     {
         var random = new Random();
         var stations = new[] { "New York", "London", "Dublin", "Cape Town" };
+        var measurements = new List<WeatherMeasurement>(measurementCount);
 
         for (var index = 0; index < measurementCount; index++)
         {
-            yield return new WeatherMeasurement
+            measurements.Add(new WeatherMeasurement
             {
                 stationName = stations[random.Next(stations.Length)],
                 temperature = Math.Round(
                     random.NextDouble() * (99.9 - (-99.9)) + (-99.9),
                     1)
-            };
-
-            if ((index + 1) % 1_000_000 == 0)
-            {
-                Console.WriteLine($"Generated {index + 1:N0} measurements for streaming.");
-            }
+            });
         }
+
+        return measurements;
     }
 
-    private sealed class NdjsonContent : HttpContent
-    {
-        private readonly IEnumerable<WeatherMeasurement> _measurements;
-
-        public NdjsonContent(IEnumerable<WeatherMeasurement> measurements)
-        {
-            _measurements = measurements;
-            Headers.ContentType = new MediaTypeHeaderValue("application/x-ndjson");
-        }
-
-        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
-            WriteMeasurementsAsync(stream, _measurements, CancellationToken.None);
-
-        protected override Task SerializeToStreamAsync(
-            Stream stream,
-            TransportContext? context,
-            CancellationToken cancellationToken) =>
-            WriteMeasurementsAsync(stream, _measurements, cancellationToken);
-
-        protected override bool TryComputeLength(out long length)
-        {
-            length = 0;
-            return false;
-        }
-
-        private static async Task WriteMeasurementsAsync(
-            Stream stream,
-            IEnumerable<WeatherMeasurement> measurements,
-            CancellationToken cancellationToken)
-        {
-            var buffer = new ArrayBufferWriter<byte>(WriteBufferSize);
-            foreach (var measurement in measurements)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                using (var jsonWriter = new Utf8JsonWriter(buffer))
-                {
-                    JsonSerializer.Serialize(jsonWriter, measurement, JsonOptions);
-                    jsonWriter.Flush();
-                }
-
-                buffer.Write(LineEnding);
-                if (buffer.WrittenCount >= WriteBufferSize)
-                {
-                    await stream.WriteAsync(buffer.WrittenMemory, cancellationToken);
-                    buffer.Clear();
-                }
-            }
-
-            if (buffer.WrittenCount > 0)
-            {
-                await stream.WriteAsync(buffer.WrittenMemory, cancellationToken);
-            }
-        }
-    }
-
-    private sealed class WeatherMeasurement
+    sealed class WeatherMeasurement
     {
         [Required]
         [JsonPropertyName("stationName")]
-        public string stationName { get; set; } = string.Empty;
+        public string stationName { get; set; }
 
         [Required]
         [JsonPropertyName("temperature")]
