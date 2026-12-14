@@ -14,9 +14,8 @@ namespace Weather_Agg.Controllers
         private readonly IWeatherAggregationService _weatherAggregationService;
         private readonly ILogger<WeatherAggregationController> _logger;
 
-        public WeatherAggregationController(
-            IWeatherAggregationService weatherAggregationService,
-            ILogger<WeatherAggregationController> logger)
+        public WeatherAggregationController( IWeatherAggregationService weatherAggregationService,
+                                             ILogger<WeatherAggregationController> logger)
         {
             _weatherAggregationService = weatherAggregationService;
             _logger = logger;
@@ -93,17 +92,14 @@ namespace Weather_Agg.Controllers
                 if (stations.Count % ParsingProgressInterval == 0)
                 {
                     _logger.LogInformation("Parsed {MeasurementCount} measurements for request {RequestId}; currently skipped {MalformedLineCount} lines",
-                                            stations.Count,
-                                            requestId,
-                                            malformedLineCount);
+                                            stations.Count, requestId, malformedLineCount);
                 }
             }
 
             if (malformedLineCount > 0)
             {
                 _logger.LogWarning("Skipped {MalformedLineCount} empty, delimiter, or malformed lines for request {RequestId}",
-                                    malformedLineCount,
-                                    requestId);
+                                    malformedLineCount, requestId);
             }
 
             if (stations.Count == 0)
@@ -113,21 +109,15 @@ namespace Weather_Agg.Controllers
             }
 
             _logger.LogInformation("Finished reading request {RequestId}: {MeasurementCount} measurements from {LineCount} lines; starting aggregation",
-                                    requestId,
-                                    stations.Count,
-                                    lineNumber);
+                                    requestId, stations.Count, lineNumber);
 
             var aggregationStopwatch = System.Diagnostics.Stopwatch.StartNew();
 
             try
             {
                 var result = (await _weatherAggregationService.UpdateTemperatures(stations)).ToList();
-                _logger.LogInformation(
-                    "Completed request {RequestId}: aggregated {MeasurementCount} measurements into {StationCount} stations in {Elapsed}",
-                    requestId,
-                    stations.Count,
-                    result.Count,
-                    aggregationStopwatch.Elapsed);
+                _logger.LogInformation("Completed request {RequestId}: aggregated {MeasurementCount} measurements into {StationCount} stations in {Elapsed}",
+                                        requestId, stations.Count, result.Count, aggregationStopwatch.Elapsed);
                 return Ok(result);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
