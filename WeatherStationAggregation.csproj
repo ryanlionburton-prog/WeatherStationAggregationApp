@@ -27,8 +27,4 @@
     <ProjectReference Include="WeatherAggregation.Service\WeatherAggregation.Service.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Model\" />
-  </ItemGroup>
-
 </Project>

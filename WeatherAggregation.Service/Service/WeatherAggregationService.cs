@@ -1,3 +1,4 @@
+using System.Text;
 using Weather_Agg.Services.Model.Data;
 
 namespace Weather_Agg.Services.Service;
@@ -8,14 +9,41 @@ public class WeatherAggregationService : IWeatherAggregationService
     {
         ArgumentNullException.ThrowIfNull(stations);
 
-        return await Task.FromResult(stations.GroupBy(station => station.stationName)
-            .Select(station => new WeatherStationAggregation
+        return await Task.FromResult(stations
+                        .GroupBy(station => NormalizeStationName(station.stationName), StringComparer.Ordinal)
+                        .Select(station => new WeatherStationAggregation
+                        {
+                            stationName = station.Key,
+                            min = station.Min(s => s.temperature),
+                            mean = station.Average(s => s.temperature),
+                            max = station.Max(s => s.temperature)
+                        })
+                        .ToList());
+    }
+
+    private static string NormalizeStationName(string stationName)
+    {
+        var normalized = new StringBuilder(stationName.Length);
+        var startOfWord = true;
+
+        foreach (var rune in stationName.EnumerateRunes())
+        {
+            if (Rune.IsWhiteSpace(rune))
             {
-                stationName = station.Key.ToLower(),
-                min = station.Min(s => s.temperature),
-                mean = station.Average(s => s.temperature),
-                max = station.Max(s => s.temperature)
-            })
-            .ToList());
+                normalized.Append(rune);
+                startOfWord = true;
+            }
+            else if (Rune.IsLetter(rune))
+            {
+                normalized.Append(startOfWord ? Rune.ToUpperInvariant(rune) : Rune.ToLowerInvariant(rune));
+                startOfWord = false;
+            }
+            else
+            {
+                normalized.Append(rune);
+            }
+        }
+
+        return normalized.ToString();
     }
 }

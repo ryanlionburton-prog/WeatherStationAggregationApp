@@ -1,5 +1,5 @@
 <Solution>
-  <Project Path="Weather Agg.csproj" />
   <Project Path="WeatherAggregation.Client/WeatherAggregation.Client.csproj" />
   <Project Path="WeatherAggregation.Service/WeatherAggregation.Service.csproj" />
+  <Project Path="WeatherStationAggregation.csproj" />
 </Solution>
